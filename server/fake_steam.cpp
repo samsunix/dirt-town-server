@@ -173,7 +173,11 @@ void EnsureInitFromHook() { EnsureInit(); }
 }  // namespace dt::srv
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) srv::InstallDataDirHook();
+    if (reason == DLL_PROCESS_ATTACH) {
+        WriteInitProbe("DllMain: PROCESS_ATTACH");
+        srv::InstallDataDirHook();
+        WriteInitProbe("DllMain: after InstallDataDirHook");
+    }
     return TRUE;
 }
 
