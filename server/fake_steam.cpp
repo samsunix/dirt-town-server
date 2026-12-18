@@ -227,6 +227,66 @@ DT_EXPORT bool SteamAPI_ISteamApps_GetCurrentBetaName(void*, char* name, int cb)
 }
 DT_EXPORT int SteamAPI_ISteamApps_GetAppBuildId(void*) { return srv::Cfg().buildId; }
 
+
+DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedApp(
+    void*, AppId_t appId) {
+    return appId == srv::Cfg().appId;
+}
+
+DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedFromFamilySharing(
+    void*) {
+    return false;
+}
+
+DT_EXPORT uint32 SteamAPI_ISteamApps_GetAppInstallDir(
+    void*, AppId_t appId, char* folder, uint32 capacity) {
+
+    if (!folder || capacity == 0) return 0;
+
+    folder[0] = '\0';
+
+    if (appId != srv::Cfg().appId) return 0;
+
+    const std::string& path = srv::Cfg().baseDir;
+
+    std::size_t n = path.size();
+    if (n >= capacity) n = capacity - 1;
+
+    std::memcpy(folder, path.data(), n);
+    folder[n] = '\0';
+
+    return static_cast<uint32>(n);
+}
+
+
+// Compatibility with newer Dirt Town builds.
+DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedApp(void*, AppId_t app) {
+    return app == srv::Cfg().appId;
+}
+
+DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedFromFamilySharing(void*) {
+    return false;
+}
+
+DT_EXPORT uint32 SteamAPI_ISteamApps_GetAppInstallDir(
+    void*, AppId_t app, char* folder, uint32 capacity) {
+
+    if (!folder || capacity == 0) return 0;
+
+    folder[0] = '\0';
+
+    if (app != srv::Cfg().appId) return 0;
+
+    const std::string& path = srv::Cfg().baseDir;
+    std::size_t n = path.size();
+
+    if (n >= capacity) n = capacity - 1;
+
+    std::memcpy(folder, path.data(), n);
+    folder[n] = '\0';
+
+    return static_cast<uint32>(n);
+}
 // ---- matchmaking: one in-memory lobby per CreateLobby ---------------------------------------
 
 DT_EXPORT void* SteamAPI_SteamMatchmaking_v009() { return &g_mm; }
@@ -332,22 +392,148 @@ DT_EXPORT bool SteamAPI_ISteamUserStats_StoreStats(void*) {
     return true;
 }
 
+
 // ---- UGC: the server has no subscriptions; Workshop sites are copied in as local sites -----
 
 DT_EXPORT void* SteamAPI_SteamUGC_v018() { return &g_ugc; }
-DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_CreateItem(void*, AppId_t, int) { return k_uAPICallInvalid; }
-DT_EXPORT UGCUpdateHandle_t SteamAPI_ISteamUGC_StartItemUpdate(void*, AppId_t, PublishedFileId_t) { return 0; }
-DT_EXPORT bool SteamAPI_ISteamUGC_SetItemTitle(void*, UGCUpdateHandle_t, const char*) { return false; }
-DT_EXPORT bool SteamAPI_ISteamUGC_SetItemDescription(void*, UGCUpdateHandle_t, const char*) { return false; }
-DT_EXPORT bool SteamAPI_ISteamUGC_SetItemVisibility(void*, UGCUpdateHandle_t, int) { return false; }
-DT_EXPORT bool SteamAPI_ISteamUGC_SetItemContent(void*, UGCUpdateHandle_t, const char*) { return false; }
-DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_SubmitItemUpdate(void*, UGCUpdateHandle_t, const char*) {
+
+DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_CreateItem(
+    void*, AppId_t, int) {
     return k_uAPICallInvalid;
 }
-DT_EXPORT uint32 SteamAPI_ISteamUGC_GetNumSubscribedItems(void*, bool) { return 0; }
-DT_EXPORT uint32 SteamAPI_ISteamUGC_GetSubscribedItems(void*, PublishedFileId_t*, uint32, bool) { return 0; }
-DT_EXPORT uint32 SteamAPI_ISteamUGC_GetItemState(void*, PublishedFileId_t) { return 0; }
-DT_EXPORT bool SteamAPI_ISteamUGC_GetItemInstallInfo(void*, PublishedFileId_t, uint64*, char*, uint32, uint32*) {
+
+DT_EXPORT UGCUpdateHandle_t SteamAPI_ISteamUGC_StartItemUpdate(
+    void*, AppId_t, PublishedFileId_t) {
+    return 0;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemTitle(
+    void*, UGCUpdateHandle_t, const char*) {
     return false;
 }
-DT_EXPORT bool SteamAPI_ISteamUGC_DownloadItem(void*, PublishedFileId_t, bool) { return false; }
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemDescription(
+    void*, UGCUpdateHandle_t, const char*) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemVisibility(
+    void*, UGCUpdateHandle_t, int) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemContent(
+    void*, UGCUpdateHandle_t, const char*) {
+    return false;
+}
+
+DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_SubmitItemUpdate(
+    void*, UGCUpdateHandle_t, const char*) {
+    return k_uAPICallInvalid;
+}
+
+DT_EXPORT uint32 SteamAPI_ISteamUGC_GetNumSubscribedItems(
+    void*, bool) {
+    return 0;
+}
+
+DT_EXPORT uint32 SteamAPI_ISteamUGC_GetSubscribedItems(
+    void*, PublishedFileId_t*, uint32, bool) {
+    return 0;
+}
+
+DT_EXPORT uint32 SteamAPI_ISteamUGC_GetItemState(
+    void*, PublishedFileId_t) {
+    return 0;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_GetItemInstallInfo(
+    void*, PublishedFileId_t, uint64*, char*, uint32, uint32*) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_DownloadItem(
+    void*, PublishedFileId_t, bool) {
+    return false;
+}
+
+// Additional exports required by newer Dirt Town builds.
+// Workshop content is local on this dedicated server.
+
+DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_AddDependency(
+    void*, PublishedFileId_t, PublishedFileId_t) {
+    return k_uAPICallInvalid;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_AddItemKeyValueTag(
+    void*, UGCUpdateHandle_t, const char*, const char*) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_AddItemPreviewFile(
+    void*, UGCUpdateHandle_t, const char*, int) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_AddRequiredKeyValueTag(
+    void*, uint64, const char*, const char*) {
+    return false;
+}
+
+DT_EXPORT uint64 SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage(
+    void*, int, int, AppId_t, AppId_t, uint32) {
+    return 0;
+}
+
+DT_EXPORT uint64 SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest(
+    void*, PublishedFileId_t*, uint32) {
+    return 0;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_GetItemDownloadInfo(
+    void*, PublishedFileId_t, uint64* downloaded, uint64* total) {
+    if (downloaded) *downloaded = 0;
+    if (total) *total = 0;
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_GetQueryFirstUGCKeyValueTag(
+    void*, uint64, uint32, const char*, char* value, uint32 capacity) {
+    if (value && capacity > 0) value[0] = '\0';
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_GetQueryUGCResult(
+    void*, uint64, uint32, void*) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_ReleaseQueryUGCRequest(
+    void*, uint64) {
+    return true;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_RemoveItemKeyValueTags(
+    void*, UGCUpdateHandle_t, const char*) {
+    return false;
+}
+
+DT_EXPORT SteamAPICall_t SteamAPI_ISteamUGC_SendQueryUGCRequest(
+    void*, uint64) {
+    return k_uAPICallInvalid;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemPreview(
+    void*, UGCUpdateHandle_t, const char*) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetItemTags(
+    void*, UGCUpdateHandle_t, const void*, bool) {
+    return false;
+}
+
+DT_EXPORT bool SteamAPI_ISteamUGC_SetReturnKeyValueTags(
+    void*, uint64, bool) {
+    return false;
+}
