@@ -1,0 +1,91 @@
+
+name: Build Dirt Town server binaries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check Windows build tools
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+
+      - name: Build server shim and client mod
+        shell: pwsh
+        run: |
+          .\build.ps1
+
+      - name: Build patched GameNetworkingSockets
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+
+          & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          if ($LASTEXITCODE -ne 0) {
+            throw "vcpkg bootstrap failed"
+          }
+
+          & C:\vcpkg\vcpkg.exe install gamenetworkingsockets:x64-windows "--overlay-ports=$env:GITHUB_WORKSPACE\deploy\vcpkg\ports"
+          if ($LASTEXITCODE -ne 0) {
+            throw "GameNetworkingSockets build failed"
+          }
+
+      - name: Package server and client files
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE
+          $bin = "C:\vcpkg\installed\x64-windows\bin"
+          $server = "$root\artifacts\server"
+
+          New-Item -ItemType Directory -Force $server | Out-Null
+
+          Copy-Item "$root\build\steam_api64.dll" $server
+
+          $required = @(
+            "GameNetworkingSockets.dll",
+            "libprotoc.dll",
+            "libcrypto-3-x64.dll",
+            "libssl-3-x64.dll",
+            "legacy.dll",
+            "abseil_dll.dll"
+          )
+
+          foreach ($name in $required) {
+            $file = Join-Path $bin $name
+            if (!(Test-Path $file)) {
+              throw "Missing DLL: $file"
+            }
+            Copy-Item $file $server
+          }
+
+          $protobuf = @(Get-ChildItem $bin -Filter "libprotobuf*.dll")
+          if ($protobuf.Count -eq 0) {
+            throw "No protobuf DLLs found"
+          }
+
+          $protobuf | Copy-Item -Destination $server
+
+          New-Item -ItemType Directory -Force "$root\artifacts\client" | Out-Null
+          Copy-Item "$root\build\version.dll" "$root\artifacts\client\version.dll"
+
+          Compress-Archive -Path "$server\*" -DestinationPath "$root\artifacts\dtserver-files.zip" -Force
+
+      - name: Upload compiled files
+        uses: actions/upload-artifact@v4
+        with:
+          name: dirt-town-windows-binaries
+          path: |
+            artifacts/dtserver-files.zip
+            artifacts/client/version.dll
+          if-no-files-found: error
