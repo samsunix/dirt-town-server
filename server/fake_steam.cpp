@@ -86,12 +86,57 @@ std::atomic<bool> g_initDone{false};
 std::once_flag g_initOnce;
 bool g_initOk = false;
 
+
+void WriteInitProbe(const char* message) {
+    char exe[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return;
+
+    std::string path(exe, n);
+    auto slash = path.find_last_of("\\/");
+    if (slash == std::string::npos) return;
+
+    path.resize(slash + 1);
+    path += "steam-init-probe.log";
+
+    HANDLE file = CreateFileA(
+        path.c_str(),
+        FILE_APPEND_DATA,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr,
+        OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr
+    );
+
+    if (file == INVALID_HANDLE_VALUE) return;
+
+    std::string line = message ? message : "(null)";
+    line += "\r\n";
+
+    DWORD written = 0;
+    WriteFile(
+        file,
+        line.data(),
+        static_cast<DWORD>(line.size()),
+        &written,
+        nullptr
+    );
+    CloseHandle(file);
+}
+
 void EnsureInit() {
+    WriteInitProbe("EnsureInit: entered");
     std::call_once(g_initOnce, [] {
+        WriteInitProbe("EnsureInit: call_once entered");
         std::string err;
+        WriteInitProbe("EnsureInit: before LoadConfig");
         bool cfgOk = srv::LoadConfig(&err);
+        WriteInitProbe("EnsureInit: after LoadConfig");
         auto& c = srv::Cfg();
+        WriteInitProbe("EnsureInit: before log Open");
         dt::log::Open(srv::ResolvePath(c.logFile), std::size_t(c.logMaxMb) * 1024 * 1024, true);
+        WriteInitProbe("EnsureInit: after log Open");
         DT_INFO("dtserver %s starting in %s", srv::kShimVersion, c.baseDir.c_str());
         if (!cfgOk) {
             DT_ERROR("config: %s", err.c_str());
@@ -103,14 +148,21 @@ void EnsureInit() {
                 dt::FormatEndpoint(c.publicEndpoint).c_str(), srv::ServerSteamId(), srv::ServerSteamId());
         DT_INFO("app %u, build id %d, beta '%s'", c.appId, c.buildId, c.betaName.c_str());
         srv::BansLoad();
+        WriteInitProbe("EnsureInit: before PatchesApply");
         srv::PatchesApply();
+        WriteInitProbe("EnsureInit: after PatchesApply");
         std::string netErr;
+        WriteInitProbe("EnsureInit: before NetInit");
         if (!srv::NetInit(&netErr)) DT_ERROR("networking unavailable: %s", netErr.c_str());
+        WriteInitProbe("EnsureInit: after NetInit");
         srv::QueryStart();
+        WriteInitProbe("EnsureInit: before ConsoleStart");
         srv::ConsoleStart();
+        WriteInitProbe("EnsureInit: after ConsoleStart");
         g_initOk = true;
         g_initDone = true;
     });
+    WriteInitProbe("EnsureInit: returned");
 }
 
 }  // namespace
@@ -130,16 +182,21 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
 DT_EXPORT const char* DtServerShimVersion() { return srv::kShimVersion; }
 
 DT_EXPORT bool SteamAPI_RestartAppIfNecessary(uint32) {
+    WriteInitProbe("EXPORT ENTER: SteamAPI_RestartAppIfNecessary");
     EnsureInit();
+    WriteInitProbe("EXPORT EXIT: SteamAPI_RestartAppIfNecessary");
     return false;
 }
 
 DT_EXPORT int SteamInternal_SteamAPI_Init(const char* /*versions*/, char* errMsg) {
+    WriteInitProbe("EXPORT ENTER: SteamInternal_SteamAPI_Init");
     EnsureInit();
     if (!g_initOk) {
+        WriteInitProbe("EXPORT EXIT: SteamInternal_SteamAPI_Init FAILED");
         if (errMsg) std::strcpy(errMsg, "dtserver: bad configuration, see dtserver.log");
         return k_ESteamAPIInitResult_FailedGeneric;
     }
+    WriteInitProbe("EXPORT EXIT: SteamInternal_SteamAPI_Init OK");
     return k_ESteamAPIInitResult_OK;
 }
 
