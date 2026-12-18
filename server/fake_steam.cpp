@@ -258,35 +258,6 @@ DT_EXPORT uint32 SteamAPI_ISteamApps_GetAppInstallDir(
     return static_cast<uint32>(n);
 }
 
-
-// Compatibility with newer Dirt Town builds.
-DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedApp(void*, AppId_t app) {
-    return app == srv::Cfg().appId;
-}
-
-DT_EXPORT bool SteamAPI_ISteamApps_BIsSubscribedFromFamilySharing(void*) {
-    return false;
-}
-
-DT_EXPORT uint32 SteamAPI_ISteamApps_GetAppInstallDir(
-    void*, AppId_t app, char* folder, uint32 capacity) {
-
-    if (!folder || capacity == 0) return 0;
-
-    folder[0] = '\0';
-
-    if (app != srv::Cfg().appId) return 0;
-
-    const std::string& path = srv::Cfg().baseDir;
-    std::size_t n = path.size();
-
-    if (n >= capacity) n = capacity - 1;
-
-    std::memcpy(folder, path.data(), n);
-    folder[n] = '\0';
-
-    return static_cast<uint32>(n);
-}
 // ---- matchmaking: one in-memory lobby per CreateLobby ---------------------------------------
 
 DT_EXPORT void* SteamAPI_SteamMatchmaking_v009() { return &g_mm; }
